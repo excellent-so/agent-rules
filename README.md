@@ -6,10 +6,10 @@ Six safety rules for AI coding agents, in one Python file you can read in a few 
 |---|---|---|---|
 | `force-push` | `git push --force`, `-f`, `--force-with-lease`, `--mirror`, `+branch` | Deny | Deny |
 | `delete-outside` | `rm -r` on the whole project, its `.git` folder or anything outside it. Temp folders are fine | Deny; asks if the path is a variable | Deny |
-| `discard-work` | `git reset --hard`, `git clean -f`, `git restore .`, `git stash clear`, `git branch -D` | Ask | Deny |
+| `discard-work` | `git reset --hard`, `git clean -f`, `git restore .`, `git checkout -f`, `git stash clear`, `git branch -D` | Ask | Deny |
 | `env-files` | Reading or changing `.env` files. `.env.example` is fine | Ask | Deny for shell commands and patches |
 | `publish` | `npm publish`, `cargo publish`, `twine upload`, `gh release create` | Ask | Deny |
-| `drop-data` | `terraform destroy`, `DROP TABLE`, `TRUNCATE`, `DELETE` without `WHERE` | Ask | Deny |
+| `drop-data` | `terraform destroy`, `prisma migrate reset`, `DROP TABLE`, `TRUNCATE`, `DELETE` without `WHERE` | Ask | Deny |
 
 It understands more than the start of a command. `cd x && git -C . push origin main -f`, `bash -c 'git push -f'` and `sudo /usr/bin/git push --force` all match `force-push`.
 

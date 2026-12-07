@@ -24,6 +24,7 @@ WRAPPERS = {"sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T"}, "env": {"-
             "timeout": {"-s", "-k"}, "command": set(), "builtin": set(), "exec": {"-a"}, "nohup": set(), "time": set(),
             "xargs": {"-I", "-n", "-P", "-L", "-d", "-s", "-E"}}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+PACKAGE_VALUE_OPTIONS = {"--prefix", "-C", "--dir", "--cwd", "--filter", "-F", "-w", "--workspace"}
 TEMP = ("/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/var/folders", "/private/var/folders")
 
 
@@ -117,6 +118,7 @@ def discard_work(words, cwd):
     lost = (sub == "reset" and "--hard" in args) or \
            (sub == "clean" and has_flag(args, "f", "--force") and not has_flag(args, "n", "--dry-run")) or \
            (sub in {"checkout", "restore"} and "." in args and "--staged" not in args) or \
+           (sub in {"checkout", "switch"} and has_flag(args, "f", "--force", "--discard-changes")) or \
            (sub == "stash" and args[:1] in (["drop"], ["clear"])) or \
            (sub == "branch" and has_flag(args, "D"))
     return ("ask", "This git command can throw away work that isn't committed or pushed.") if lost else None
@@ -124,7 +126,7 @@ def discard_work(words, cwd):
 
 def is_env_file(path):
     name = os.path.basename(path.rstrip("/"))
-    return bool(re.match(r"^\.env(\..+)?$", name)) and not re.search(r"\.(example|sample|template|dist|defaults?)$", name)
+    return bool(re.match(r"^\.env(\..+|[*?\[{].*)?$", name)) and not re.search(r"\.(example|sample|template|dist|defaults?)$", name)
 
 
 def env_files(words, cwd):
@@ -166,7 +168,11 @@ def delete_outside(words, cwd):
 
 
 def publish(words, cwd):
-    name, args = words[0], [w for w in words[1:] if not w.startswith("-")]
+    name, args, skip = words[0], [], False
+    for word in words[1:]:
+        if not skip and not word.startswith("-"):
+            args.append(word)
+        skip = word in PACKAGE_VALUE_OPTIONS
     hit = (name in {"npm", "pnpm", "yarn", "bun"} and (args[:1] == ["publish"] or args[:2] == ["npm", "publish"])) or \
           (name in {"cargo", "uv", "poetry"} and args[:1] == ["publish"]) or \
           (name == "twine" and args[:1] == ["upload"]) or (name == "gem" and args[:1] == ["push"]) or \
@@ -180,6 +186,8 @@ def drop_data(words, cwd):
     name, text = words[0], " ".join(words[1:])
     if name in {"terraform", "tofu"} and ("destroy" in words[1:] or "-destroy" in words[1:]) and "plan" not in words[1:]:
         return "ask", "This destroys infrastructure."
+    if "prisma" in words[:4] and re.search(r"\bmigrate reset\b|\bdb push\b.*--force-reset\b", text):
+        return "ask", "This Prisma command deletes every row in the database it is connected to."
     if name == "dropdb":
         return "ask", "This deletes a database."
     if name in {"psql", "mysql", "mariadb", "sqlite3", "duckdb"}:
